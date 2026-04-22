@@ -1,144 +1,120 @@
--- AutoFarm - Logique de récolte, transformation et stockage
--- E = récolter le blé | transformation auto | glisser donuts → inventaire
+-- AutoFarm - Récolte, transformation, stockage
+-- 1 action E = 5 blé | 1 action E = 5 blé → 5 donuts
 
-local MAX_QTY          = 100   -- quantité maximale par opération
-local HARVEST_COOLDOWN = 1500  -- ms entre chaque action E
-local TRANSFORM_DELAY  = 2000  -- ms pour l'animation de transformation
-local STORE_DELAY      = 1200  -- ms pour l'animation de glissement inventaire
+local HARVEST_QTY   = 5     -- blé par appui E
+local TRANSFORM_QTY = 5     -- blé transformé (= donuts produits) par appui E
+local TRANSFORM_DELAY = 2000
+local STORE_DELAY     = 1200
 
-local harvested  = 0  -- blé récolté dans ce cycle
-local donuts     = 0  -- donuts produits dans ce cycle
+-- Compteur de transformations dans le cycle actuel
+local transformed = 0
 
--- ───────────────────────────────────────────────────────────────────────────
--- Simule l'appui sur E (interaction)
 -- ───────────────────────────────────────────────────────────────────────────
 local function PressE()
-    -- E = INPUT_CONTEXT (38) dans GTA V / FiveM
-    SetControlNormal(0, 38, 1.0)
+    SetControlNormal(0, 38, 1.0)   -- INPUT_CONTEXT
     TriggerEvent('autofarm:pressE')
 end
 
+local function LoadAnim(dict)
+    RequestAnimDict(dict)
+    local t = GetGameTimer()
+    while not HasAnimDictLoaded(dict) do
+        if GetGameTimer() - t > 3000 then return end
+        Wait(50)
+    end
+end
+
 -- ───────────────────────────────────────────────────────────────────────────
--- Phase "harvest" — récolte du blé en appuyant E jusqu'à MAX_QTY
+-- Phase "harvest" — récolte 5 blés par appui E jusqu'à maxQuantity
 -- ───────────────────────────────────────────────────────────────────────────
 function AFFarm_Harvest()
-    if harvested >= MAX_QTY then
-        AFUI_Notify('Récolte complète : ~g~' .. harvested .. ' blé~s~ — passage à la transformation...')
-        AFState.phase = 'transform'
-        harvested     = 0
+    if AFState.currentBle >= AFState.maxQuantity then
+        AFUI_Notify('Recolte complete : ~g~' .. AFState.currentBle .. ' ble~s~ — transformation...')
+        transformed       = 0
+        AFState.phase     = 'transform'
         return
     end
 
-    -- On joue l'animation de ramassage + appui E
     local ped = PlayerPedId()
-    RequestAnimDict('amb@world_human_farmer@male@idle_a')
-    while not HasAnimDictLoaded('amb@world_human_farmer@male@idle_a') do
-        Wait(50)
-    end
-
+    LoadAnim('amb@world_human_farmer@male@idle_a')
     TaskPlayAnim(ped,
         'amb@world_human_farmer@male@idle_a', 'idle_a',
-        8.0, -8.0, 800, 1, 0, false, false, false)
+        8.0, -8.0, 700, 1, 0, false, false, false)
 
-    Wait(400)
+    Wait(350)
     PressE()
-    -- On suppose qu'un appui E = 1 unité de blé
-    harvested = harvested + 1
+    AFState.currentBle = AFState.currentBle + HARVEST_QTY
 
-    AFUI_Notify('Récolte : ~y~' .. harvested .. ' / ' .. MAX_QTY .. '~s~')
+    AFUI_Notify('Recolte : ~y~' .. AFState.currentBle .. ' / ' .. AFState.maxQuantity .. '~s~')
 
-    -- Pause cooldown avant le prochain tick
     AFState.phase = 'waiting'
     CreateThread(function()
-        Wait(HARVEST_COOLDOWN)
-        if AFState.enabled then
-            AFState.phase = 'harvest'
-        end
+        Wait(AFState.harvestCooldown)
+        if AFState.enabled then AFState.phase = 'harvest' end
     end)
 end
 
 -- ───────────────────────────────────────────────────────────────────────────
--- Phase "transform" — transforme le blé en donuts
--- Appuie E sur la zone de transformation puis attend l'animation
+-- Phase "transform" — 5 blé → 5 donuts par appui E, boucle jusqu'à maxQty
 -- ───────────────────────────────────────────────────────────────────────────
 function AFFarm_Transform()
-    local ped = PlayerPedId()
-
-    AFUI_Notify('Transformation du blé en ~y~donuts~s~...')
-
-    -- Animation de cuisine / transformation
-    RequestAnimDict('mini@repair')
-    while not HasAnimDictLoaded('mini@repair') do
-        Wait(50)
+    if transformed >= AFState.maxQuantity then
+        AFUI_Notify('Transformation terminee : ~y~' .. AFState.currentDonuts .. ' donuts~s~ — stockage...')
+        AFState.phase = 'store'
+        return
     end
 
+    local ped = PlayerPedId()
+    LoadAnim('mini@repair')
     TaskPlayAnim(ped,
         'mini@repair', 'fixing_a_ped',
-        8.0, -8.0, TRANSFORM_DELAY, 1, 0, false, false, false)
+        8.0, -8.0, 900, 1, 0, false, false, false)
 
-    -- Appui E pour déclencher la transformation (event serveur classique)
-    Wait(500)
+    Wait(450)
     PressE()
-    TriggerEvent('autofarm:transform', MAX_QTY)
+    TriggerEvent('autofarm:transform', TRANSFORM_QTY)
 
-    donuts = MAX_QTY  -- on suppose 1 blé = 1 donut (adapter selon le serveur)
+    transformed            = transformed + TRANSFORM_QTY
+    AFState.currentDonuts  = AFState.currentDonuts + TRANSFORM_QTY
+
+    AFUI_Notify('Transformation : ~y~' .. transformed .. ' / ' .. AFState.maxQuantity .. '~s~ donuts')
 
     AFState.phase = 'waiting'
     CreateThread(function()
-        Wait(TRANSFORM_DELAY)
-        if AFState.enabled then
-            AFUI_Notify('~g~' .. donuts .. ' donuts~s~ prêts — stockage dans l\'inventaire...')
-            AFState.phase = 'store'
-        end
+        Wait(AFState.harvestCooldown)
+        if AFState.enabled then AFState.phase = 'transform' end
     end)
 end
 
 -- ───────────────────────────────────────────────────────────────────────────
--- Phase "store" — glisse les donuts dans l'inventaire
--- Déclenche les events NUI de glisser-déposer utilisés par ox_inventory /
--- qb-inventory / qs-inventory (les trois frameworks les plus courants).
+-- Phase "store" — glisse les donuts dans l'inventaire puis reset le cycle
+-- Compatible ox_inventory / QBCore / custom
 -- ───────────────────────────────────────────────────────────────────────────
 function AFFarm_StoreInventory()
-    AFUI_Notify('Glissement des donuts → inventaire...')
+    local qty = AFState.currentDonuts
+    AFUI_Notify('Stockage de ~y~' .. qty .. ' donuts~s~ dans l\'inventaire...')
 
-    -- ── ox_inventory ────────────────────────────────────────────────────
-    -- ox_inventory utilise des NUI callbacks.  On envoie l'event de move item.
-    SendNUIMessage({
-        action = 'stackItem',
-        data   = {
-            fromSlot  = 'trunk',
-            toSlot    = 'player',
-            item      = 'donut',
-            quantity  = donuts,
-            maxQty    = MAX_QTY,
-        }
-    })
+    -- QBCore
+    TriggerEvent('qb-inventory:client:ItemBox', { name = 'donut', amount = qty, action = 'add' })
 
-    -- ── QBCore / qb-inventory ───────────────────────────────────────────
-    TriggerEvent('qb-inventory:client:ItemBox', {
-        name   = 'donut',
-        amount = donuts,
-        action = 'add',
-    })
-
-    -- ── Event générique autofarm (pour serveurs custom) ─────────────────
-    TriggerEvent('autofarm:storeItem', 'donut', donuts)
-    TriggerServerEvent('autofarm:server:giveItem', 'donut', donuts)
-
-    local stored = donuts
-    donuts        = 0
+    -- Event generique + serveur
+    TriggerEvent('autofarm:storeItem', 'donut', qty)
+    TriggerServerEvent('autofarm:server:giveItem', 'donut', qty)
 
     AFState.phase = 'waiting'
     CreateThread(function()
         Wait(STORE_DELAY)
-        if AFState.enabled then
-            -- Ferme le coffre puis recommence un nouveau cycle
-            AFVehicle_CloseTrunk()
-            AFUI_Notify('Cycle terminé : ~g~' .. stored .. ' donuts~s~ stockés. Nouveau cycle...')
-            Wait(800)
-            -- Remet à zéro pour un nouveau cycle complet
-            AFState.targetVehicle = nil
-            AFState.phase         = 'goto_vehicle'
-        end
+        if not AFState.enabled then return end
+
+        AFVehicle_CloseTrunk()
+        AFState.totalCycles   = AFState.totalCycles + 1
+        AFState.currentBle    = 0
+        AFState.currentDonuts = 0
+        transformed           = 0
+
+        AFUI_Notify('Cycle ~g~#' .. AFState.totalCycles .. '~s~ termine. Nouveau cycle...')
+        Wait(800)
+        AFState.targetVehicle = nil
+        AFState.phase         = 'goto_vehicle'
     end)
 end

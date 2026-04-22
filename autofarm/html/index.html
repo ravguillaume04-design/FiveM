@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoFarm</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="menu" class="hidden">
+
+    <!-- Header -->
+    <div class="header">
+      <div class="header-left">
+        <span class="logo">&#9651;</span>
+        <span class="title">AutoFarm</span>
+        <span class="version">v1.1</span>
+      </div>
+      <button class="close-btn" id="closeBtn" title="Fermer (Echap)">&#10005;</button>
+    </div>
+
+    <!-- Statut principal -->
+    <div class="status-bar" id="statusBar">
+      <div class="status-left">
+        <div class="status-dot" id="statusDot"></div>
+        <span class="status-label" id="statusLabel">INACTIF</span>
+      </div>
+      <button class="btn-toggle" id="toggleBtn">DEMARRER</button>
+    </div>
+
+    <!-- Phase actuelle -->
+    <div class="phase-row">
+      <span class="phase-icon" id="phaseIcon">&#9711;</span>
+      <span class="phase-text">Phase :</span>
+      <span class="phase-value" id="phaseValue">idle</span>
+    </div>
+
+    <!-- Statistiques -->
+    <div class="section-title">Statistiques</div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-value" id="statBle">0</div>
+        <div class="stat-label">Ble (cycle)</div>
+      </div>
+      <div class="stat-card accent-yellow">
+        <div class="stat-value" id="statDonuts">0</div>
+        <div class="stat-label">Donuts (cycle)</div>
+      </div>
+      <div class="stat-card accent-blue">
+        <div class="stat-value" id="statCycles">0</div>
+        <div class="stat-label">Cycles</div>
+      </div>
+    </div>
+
+    <!-- Progression du cycle -->
+    <div class="progress-row">
+      <span class="progress-label">Progression</span>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width:0%"></div>
+      </div>
+      <span class="progress-pct" id="progressPct">0%</span>
+    </div>
+
+    <!-- Actions manuelles -->
+    <div class="section-title">Actions manuelles</div>
+    <div class="actions-grid">
+      <button class="btn-action" data-cb="manual_goto">
+        <span class="btn-icon">&#9654;</span> Vehicule
+      </button>
+      <button class="btn-action" data-cb="manual_trunk">
+        <span class="btn-icon">&#9633;</span> Coffre
+      </button>
+      <button class="btn-action" data-cb="manual_harvest">
+        <span class="btn-icon">&#9670;</span> Recolter x5
+      </button>
+      <button class="btn-action" data-cb="manual_transform">
+        <span class="btn-icon">&#9733;</span> Transformer x5
+      </button>
+      <button class="btn-action" data-cb="manual_store">
+        <span class="btn-icon">&#8659;</span> Stocker
+      </button>
+      <button class="btn-action btn-danger" data-cb="reset">
+        <span class="btn-icon">&#8635;</span> Reset
+      </button>
+    </div>
+
+    <!-- Parametres -->
+    <div class="section-title">Parametres</div>
+
+    <div class="setting-row">
+      <label for="sliderQty">Quantite max</label>
+      <div class="slider-group">
+        <input type="range" id="sliderQty" min="5" max="100" step="5" value="100" />
+        <span class="slider-val" id="sliderQtyVal">100</span>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <label for="sliderCooldown">Cooldown (ms)</label>
+      <div class="slider-group">
+        <input type="range" id="sliderCooldown" min="300" max="3000" step="100" value="1500" />
+        <span class="slider-val" id="sliderCooldownVal">1500</span>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+      + pour ouvrir/fermer &bull; ESC pour fermer
+    </div>
+
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
